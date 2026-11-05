@@ -263,6 +263,17 @@ body.on-panel-active #left-panel {
   cursor: not-allowed;
 }
 
+/* Homepage paired actions: emoji glyphs can inflate line boxes, so fix one
+   common height for the New Notebook / Generate Podcast pair. */
+.on-home-action-btn {
+  height: 32px;
+  min-height: 32px;
+  box-sizing: border-box;
+  line-height: 1;
+  padding-top: var(--spacing-xs);
+  padding-bottom: var(--spacing-xs);
+}
+
 .on-btn--ghost {
   background: transparent;
   border-color: transparent;

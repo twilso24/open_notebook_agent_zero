@@ -48,11 +48,11 @@
         <!-- Create Notebook / Generate Podcast -->
         <div style="margin:8px">
             <div style="display:flex;gap:6px" x-show="!&#36;store.openNotebookStore?.showCreateNotebook && !&#36;store.openNotebookStore?.showGenerateForm">
-                <button class="on-btn on-btn--primary" style="flex:1"
+                <button class="on-btn on-btn--primary on-home-action-btn" style="flex:1"
                         @click="&#36;store.openNotebookStore && (&#36;store.openNotebookStore.showCreateNotebook = true)">
-                    + New Notebook
+                    📓 New Notebook
                 </button>
-                <button class="on-btn" style="flex:1;background:var(--color-accent);color:#000"
+                <button class="on-btn on-home-action-btn" style="flex:1;background:var(--color-accent);color:#000"
                         @click="&#36;store.openNotebookStore?.openPodcastGenerateForm()">
                     🎙️ Generate Podcast
                 </button>

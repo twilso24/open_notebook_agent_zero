@@ -1,6 +1,6 @@
 # 🎙️ Open Notebook Plugin for Agent Zero
 
-> **Version: 0.5.2**
+> **Version: 0.6.0**
 
 > **Browse notebooks, manage sources, take notes, find content by name, and generate AI podcast episodes — all from the Agent Zero sidebar.**
 
@@ -307,7 +307,7 @@ Key milestones from the commit history:
 | Commit | Description |
 |--------|-------------|
 | `0.5.2` | Fix: row ⋮ menus lost their anchoring (transform-offset compensation) and were too low; menus now flip above the trigger and stay inside the clipping pane; mobile taps open menus again (store/panel version lockstep, target-based close guard, safe menu measuring) |
-| Unreleased | Notebooks chip: source All/None controls; notes default Off with their own All/None controls; v4 migration preserves sources and resets auto-selected notes |
+| `0.6.0` | Notebooks chip: notebook rows expand/collapse independently; source and note selections are independent with All/None controls; notes default Off; active notebooks derive from selected children; v4 migration preserves sources/insights and resets auto-selected notes |
 | `0.5.1` | Mobile tap targets and inline row menus; source insights panel; mobile preset dropdown; store consolidation and review fixes |
 | `0.5.0` | Grounded notebook chat from Agent Zero with no per-turn notebook LLM calls; chat input Notebooks context selector; `ask` no longer creates sessions |
 | `a0c5f22` | Fix: new sources default off and stay off; only explicit selections are grounded (empty config no longer means include-all); Insights button enables from `insights_count`; storage key v3 with legacy migration |

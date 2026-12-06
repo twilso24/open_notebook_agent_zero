@@ -28,12 +28,13 @@ def test_notebook_row_is_button_based_with_stop_click():
     start = src.index('<button type="button" class="on-ctx-nb__row"')
     row = src[start:start + 700]
     assert '<button type="button"' in row, 'row must be a button for reliable mobile taps'
-    assert '@click.prevent.stop="$store.openNotebookContext.toggleNotebook(nb.id)"' in row, 'one tap must toggle exactly once and stop propagation'
+    assert '@click.prevent.stop="$store.openNotebookContext.toggleNotebookExpanded(nb.id)"' in row, 'one tap must expand exactly once and stop propagation'
     assert '<input' not in row, 'no native checkbox (mobile never ticks / double-activates)'
     assert '<label' not in row, 'no native label wrapper'
-    assert 'role="checkbox"' in row
-    assert ':aria-checked="$store.openNotebookContext.isNotebookSelected(nb.id)"' in row
-    assert 'on-ctx-nb__box' in row, 'row must show a visual checkmark'
+    assert 'role="checkbox"' not in row, 'notebook expansion is not a selection control'
+    assert ':aria-expanded="$store.openNotebookContext.isNotebookExpanded(nb.id)"' in row
+    assert 'on-ctx-nb__box' not in row, 'no notebook-level selected checkmark'
+    assert 'on-ctx-nb__chevron' in row, 'row must show an expansion affordance'
 
 def test_notebook_row_has_touch_manipulation_css():
     src = SLOT.read_text()
@@ -97,7 +98,7 @@ def test_store_loads_server_selection_when_local_empty():
 
 def test_user_actions_commit_to_server_not_only_save():
     src = STORE.read_text()
-    for method in ['toggleNotebook(nbId) {', 'setSourceMode(nbId, srcId, mode) {', 'toggleInsight(nbId, srcId, insId) {', 'toggleNote(nbId, noteId) {']:
+    for method in ['setSourceMode(nbId, srcId, mode) {', 'toggleInsight(nbId, srcId, insId) {', 'toggleNote(nbId, noteId) {', 'setAllSources(nbId) {', 'setAllNotes(nbId) {']:
         start = src.index(method)
         body = src[start:start + 900]
         assert 'this.commit()' in body, method + ' must commit so deselection reaches the server'
@@ -116,9 +117,9 @@ def test_load_notebooks_records_error_for_display():
     assert 'this.storeError =' in body
 
 
-def test_toggle_notebook_records_error_for_display():
+def test_expand_notebook_records_error_for_display():
     src = STORE.read_text()
-    start = src.index('toggleNotebook(nbId) {')
+    start = src.index('async toggleNotebookExpanded(nbId) {')
     body = src[start:start + 700]
     assert 'catch' in body, 'a tap must not fail silently on mobile'
     assert 'this.storeError =' in body, 'tap failures must be shown on screen'
@@ -167,3 +168,10 @@ def test_new_sources_default_to_off():
     src = STORE.read_text()
     assert "state.sources[src.id] = 'off';" in src
     assert "state.sources[src.id] = src.has_insights" not in src
+
+
+def test_notebook_selection_is_derived_not_persisted_for_expansion():
+    src = STORE.read_text()
+    assert 'expanded: {}' in src, 'expansion is transient UI state'
+    assert 'get activeNotebookCount()' in src
+    assert 'return this.activeNotebookCount ?' in src

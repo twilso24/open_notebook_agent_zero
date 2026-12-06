@@ -43,6 +43,9 @@ A knowledge management plugin that bridges [Open Notebook](https://github.com/lf
 ### Notebook Chat Bridge
 - `opennotebook_chat:ask` answers from the notebook's selected sources, insights and notes. Agent Zero's own model writes the answer.
 - Selection comes from the Notebooks chip in the chat input: per-source Off / Full text / Insights, per-insight toggles, and note On/Off. It is stored per chat on the server.
+- Notebook rows only **expand/collapse** their options. They do not select or clear notebook context. Sources and notes are independent, following the same workflow as the canvas Chat Context panel.
+- A notebook is active only when at least one source or note is selected. Expanded or all-Off notebooks are omitted from the badge, footer counts, stored selection, and server mirror.
+- The chip has **All** / **None** buttons for sources (All = Full text) and for notes. Notes are **Off by default** and only explicit choices are grounded.
 - Default per source: Off. New sources never switch on by themselves. Insights mode uses a source's existing insights when present, otherwise full text capped at 8,000 characters. Total grounding is capped at 20,000 characters, with a warning when truncated.
 - Only explicit selections are sent. Every known source and note is named in the request, and an empty selection is never sent as include-all.
 - No notebook LLM call is made per turn. The notebook's providers run only for transformations or podcast generation.
@@ -304,6 +307,7 @@ Key milestones from the commit history:
 | Commit | Description |
 |--------|-------------|
 | `0.5.2` | Fix: row ⋮ menus lost their anchoring (transform-offset compensation) and were too low; menus now flip above the trigger and stay inside the clipping pane; mobile taps open menus again (store/panel version lockstep, target-based close guard, safe menu measuring) |
+| Unreleased | Notebooks chip: source All/None controls; notes default Off with their own All/None controls; v4 migration preserves sources and resets auto-selected notes |
 | `0.5.1` | Mobile tap targets and inline row menus; source insights panel; mobile preset dropdown; store consolidation and review fixes |
 | `0.5.0` | Grounded notebook chat from Agent Zero with no per-turn notebook LLM calls; chat input Notebooks context selector; `ask` no longer creates sessions |
 | `a0c5f22` | Fix: new sources default off and stay off; only explicit selections are grounded (empty config no longer means include-all); Insights button enables from `insights_count`; storage key v3 with legacy migration |

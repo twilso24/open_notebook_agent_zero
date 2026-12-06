@@ -1,10 +1,19 @@
 // Agent Zero chat context selector store for Open Notebook.
 // Feeds the Notebooks chip in the chat-input progress row.
-// Selection is kept per browser in localStorage; the server mirror is a follow-up step.
+// Selection is kept per browser in localStorage and mirrored to the server.
 
-const STORAGE_KEY = 'open_notebook:a0-context:v3';
+const STORAGE_KEY = 'open_notebook:a0-context:v4';
+const V3_STORAGE_KEY = 'open_notebook:a0-context:v3';
 const LEGACY_STORAGE_KEY = 'open_notebook:a0-context';
 const PROXY_URL = '/api/plugins/open_notebook/proxy';
+
+function stateIsActive(state) {
+  if (!state || typeof state !== 'object') return false;
+  const sources = state.sources && typeof state.sources === 'object' ? state.sources : {};
+  const notes = state.notes && typeof state.notes === 'object' ? state.notes : {};
+  return Object.values(sources).some((mode) => mode === 'full' || mode === 'insights')
+    || Object.values(notes).some((on) => on === true);
+}
 
 function doFetch(...args) {
   return (window.smartFetch || window.fetch)(...args);
@@ -29,6 +38,8 @@ function makeStore() {
     mountOk: false,
     // selection[notebookId] = { sources: {id: 'off'|'full'|'insights'}, insights: {srcId: {insId: bool}}, notes: {id: bool} }
     selection: {},
+    // Transient expansion state. Notebook rows are navigation, not selection.
+    expanded: {},
     // cache for loaded lists, not persisted
     cache: { sources: {}, notes: {}, insights: {} },
 
@@ -39,15 +50,29 @@ function makeStore() {
       Object.keys(this.selection).forEach((nb) => this.loadNotebookData(nb));
     },
 
-    // Load persisted selection. When the v3 key is missing, adopt the legacy
-    // selection and reset every source to 'off' so stale 'insights'/'full'
-    // defaults cannot resurrect. Notes are preserved.
+    // Load persisted selection. v3 auto-selected every note, so the one-time
+    // v4 migration clears notes while preserving sources and insight choices.
+    // Older legacy selections still reset every source to 'off'.
     loadLocalSelection() {
       let raw = null;
       try {
         raw = localStorage.getItem(STORAGE_KEY);
       } catch (e) {}
       if (!raw) {
+        let v3Raw = null;
+        try {
+          v3Raw = localStorage.getItem(V3_STORAGE_KEY);
+        } catch (e) {}
+        if (v3Raw) {
+          try {
+            this.selection = this._migrateV3(JSON.parse(v3Raw) || {});
+            this.save();
+            this.commit();
+          } catch (e) {
+            this.selection = {};
+          }
+          return;
+        }
         try {
           raw = localStorage.getItem(LEGACY_STORAGE_KEY);
         } catch (e) {}
@@ -63,14 +88,18 @@ function makeStore() {
         }
       }
       try {
-        this.selection = JSON.parse(raw || '{}') || {};
+        const parsed = JSON.parse(raw || '{}') || {};
+        this.selection = this._prune(parsed);
+        if (Object.keys(this.selection).length !== Object.keys(parsed).length) {
+          this.save();
+        }
       } catch (e) {
         this.selection = {};
       }
     },
 
-    // Sanitize a selection: force every source mode to 'off', keep insight
-    // maps and note preferences. Used for legacy local and server selections.
+    // Sanitize a legacy or server selection: force every source mode and note
+    // off, keeping only insight maps. Used when no v4 local selection exists.
     _adopt(sel) {
       const out = {};
       if (!sel || typeof sel !== 'object') return out;
@@ -81,14 +110,57 @@ function makeStore() {
         for (const srcId of Object.keys(st.sources || {})) {
           sources[srcId] = 'off';
         }
-        out[nbId] = { sources: sources, insights: st.insights || {}, notes: st.notes || {} };
+        const notes = {};
+        for (const noteId of Object.keys(st.notes || {})) {
+          notes[noteId] = false;
+        }
+        out[nbId] = { sources: sources, insights: st.insights || {}, notes: notes };
+      }
+      return out;
+    },
+
+    // v3 automatically enabled every loaded note, so saved note booleans
+    // cannot be distinguished from explicit choices. Reset them once; the
+    // source modes and per-insight toggles remain valid.
+    _migrateV3(sel) {
+      const out = {};
+      if (!sel || typeof sel !== 'object') return out;
+      for (const nbId of Object.keys(sel)) {
+        const st = sel[nbId];
+        if (!st || typeof st !== 'object') continue;
+        const notes = {};
+        for (const noteId of Object.keys(st.notes || {})) {
+          notes[noteId] = false;
+        }
+        out[nbId] = {
+          sources: st.sources || {},
+          insights: st.insights || {},
+          notes: notes,
+        };
       }
       return out;
     },
 
     cleanup() {},
 
+    // Drop notebooks with no selected children. They must not be persisted,
+    // mirrored, counted, or sent to the backend as an include-all empty config.
+    _prune(sel) {
+      const out = {};
+      if (!sel || typeof sel !== 'object') return out;
+      for (const nbId of Object.keys(sel)) {
+        const state = sel[nbId];
+        if (stateIsActive(state)) out[nbId] = state;
+      }
+      return out;
+    },
+
+    _pruneSelection() {
+      this.selection = this._prune(this.selection);
+    },
+
     save() {
+      this._pruneSelection();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.selection));
       } catch (e) {
@@ -176,18 +248,18 @@ function makeStore() {
         const noteList = Array.isArray(notes) ? notes : (notes.data || []);
         this.cache.sources[nbId] = srcList;
         this.cache.notes[nbId] = noteList;
-        const state = this.ensureState(nbId);
+        const state = this.selection[nbId];
         for (const src of srcList) {
           await this.loadInsights(src.id);
           src.has_insights = (src.insights_count || 0) > 0 || (this.cache.insights[src.id] || []).length > 0;
-          if (!state.sources[src.id]) {
+          if (state && !state.sources[src.id]) {
             state.sources[src.id] = 'off';
           }
         }
         for (const note of noteList) {
-          if (state.notes[note.id] === undefined) state.notes[note.id] = true;
+          if (state && state.notes[note.id] === undefined) state.notes[note.id] = false;
         }
-        this.commit();
+        if (state) this.commit();
       } catch (e) {
         console.warn('[OpenNotebook] load notebook data failed:', e.message);
       }
@@ -221,22 +293,22 @@ function makeStore() {
       return this.selection[nbId];
     },
 
-    isNotebookSelected(nbId) {
-      return !!this.selection[nbId];
+    isNotebookActive(nbId) {
+      return stateIsActive(this.selection[nbId]);
     },
 
-    toggleNotebook(nbId) {
+    isNotebookExpanded(nbId) {
+      return this.expanded[nbId] === true;
+    },
+
+    async toggleNotebookExpanded(nbId) {
       try {
-        if (this.selection[nbId]) {
-          delete this.selection[nbId];
-          this.commit();
-        } else {
-          this.ensureState(nbId);
-          this.commit();
-          this.loadNotebookData(nbId);
+        this.expanded[nbId] = !this.isNotebookExpanded(nbId);
+        if (this.isNotebookExpanded(nbId) && !this.cache.sources[nbId]) {
+          await this.loadNotebookData(nbId);
         }
       } catch (e) {
-        this.storeError = 'Notebook toggle failed: ' + e.message;
+        this.storeError = 'Notebook expansion failed: ' + e.message;
       }
     },
 
@@ -263,6 +335,24 @@ function makeStore() {
       if (mode === 'insights') this.loadInsights(srcId);
     },
 
+    setAllSources(nbId) {
+      this._setSources(nbId, 'full');
+    },
+
+    setNoSources(nbId) {
+      this._setSources(nbId, 'off');
+    },
+
+    _setSources(nbId, mode) {
+      const state = this.ensureState(nbId);
+      const sourceIds = new Set([
+        ...this.sourcesFor(nbId).map((src) => src.id),
+        ...Object.keys(state.sources || {}),
+      ]);
+      for (const srcId of sourceIds) state.sources[srcId] = mode;
+      this.commit();
+    },
+
     isInsightEnabled(nbId, srcId, insId) {
       const state = this.selection[nbId];
       const map = state && state.insights[srcId];
@@ -278,7 +368,7 @@ function makeStore() {
 
     isNoteEnabled(nbId, noteId) {
       const state = this.selection[nbId];
-      return !state || state.notes[noteId] !== false;
+      return !!state && state.notes[noteId] === true;
     },
 
     toggleNote(nbId, noteId) {
@@ -287,12 +377,34 @@ function makeStore() {
       this.commit();
     },
 
+    setAllNotes(nbId) {
+      this._setNotes(nbId, true);
+    },
+
+    setNoNotes(nbId) {
+      this._setNotes(nbId, false);
+    },
+
+    _setNotes(nbId, enabled) {
+      const state = this.ensureState(nbId);
+      const noteIds = new Set([
+        ...this.notesFor(nbId).map((note) => note.id),
+        ...Object.keys(state.notes || {}),
+      ]);
+      for (const noteId of noteIds) state.notes[noteId] = enabled;
+      this.commit();
+    },
+
+    get activeNotebookCount() {
+      return Object.keys(this.selection).filter((nbId) => this.isNotebookActive(nbId)).length;
+    },
+
     get selectedCount() {
-      return Object.keys(this.selection).length;
+      return this.activeNotebookCount;
     },
 
     get chipTitle() {
-      return this.selectedCount ? 'Notebook context: ' + this.countsLabel : 'Choose notebook context';
+      return this.activeNotebookCount ? 'Notebook context: ' + this.countsLabel : 'Choose notebook context';
     },
 
     get countsLabel() {
@@ -311,10 +423,10 @@ function makeStore() {
           });
         });
         Object.values(state.notes).forEach((on) => {
-          if (on !== false) notes += 1;
+          if (on === true) notes += 1;
         });
       });
-      return this.selectedCount + ' notebook(s), ' + full + ' full, ' + insights + ' insights, ' + notes + ' notes';
+      return this.activeNotebookCount + ' notebook(s), ' + full + ' full, ' + insights + ' insights, ' + notes + ' notes';
     },
   };
 }

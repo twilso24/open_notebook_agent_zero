@@ -11,9 +11,9 @@ CHIP = (
 )
 
 
-def test_store_bumps_storage_key_to_v3():
+def test_store_bumps_storage_key_to_v4():
     src = STORE.read_text()
-    assert "open_notebook:a0-context:v3" in src
+    assert "open_notebook:a0-context:v4" in src
 
 
 def test_onmount_uses_local_selection_migrator():
@@ -23,11 +23,11 @@ def test_onmount_uses_local_selection_migrator():
     assert "loadLocalSelection()" in body
 
 
-def test_legacy_selection_clears_source_modes_and_keeps_notes():
+def test_legacy_selection_clears_source_modes_and_notes():
     src = STORE.read_text()
     assert "LEGACY_STORAGE_KEY" in src
     assert "_adopt" in src
-    assert "st.notes" in src
+    assert "notes[noteId] = false" in src
 
 
 def test_loadfromserver_adopts_sanitized_selection():
@@ -39,4 +39,4 @@ def test_loadfromserver_adopts_sanitized_selection():
 
 def test_chip_busts_store_cache_with_version_query():
     html = CHIP.read_text()
-    assert "a0-context-store-v2.js?v=3" in html
+    assert "a0-context-store-v2.js?v=4" in html

@@ -1,6 +1,6 @@
 # 🎙️ Open Notebook Plugin for Agent Zero
 
-> **Version: 0.6.0**
+> **Version: 0.6.1**
 
 > **Browse notebooks, manage sources, take notes, find content by name, and generate AI podcast episodes — all from the Agent Zero sidebar.**
 
@@ -46,7 +46,7 @@ A knowledge management plugin that bridges [Open Notebook](https://github.com/lf
 - Notebook rows only **expand/collapse** their options. They do not select or clear notebook context. Sources and notes are independent, following the same workflow as the canvas Chat Context panel.
 - A notebook is active only when at least one source or note is selected. Expanded or all-Off notebooks are omitted from the badge, footer counts, stored selection, and server mirror.
 - The chip has **All** / **None** buttons for sources (All = Full text) and for notes. Notes are **Off by default** and only explicit choices are grounded.
-- Default per source: Off. New sources never switch on by themselves. Insights mode uses a source's existing insights when present, otherwise full text capped at 8,000 characters. Total grounding is capped at 20,000 characters, with a warning when truncated.
+- Sources default to Off. Insights mode uses a source's existing insights when present, otherwise full text. Automatic grounding considers every selected notebook in selection order, with up to 8,000 characters per item and 20,000 characters of content total. The chat is told to warn when selected content is shortened or omitted. If retrieval fails or reaches its shared 30-second deadline, earlier results are kept and the chat is told what happened.
 - Only explicit selections are sent. Every known source and note is named in the request, and an empty selection is never sent as include-all.
 - No notebook LLM call is made per turn. The notebook's providers run only for transformations or podcast generation.
 - `ask` never creates a chat session. `new_session` and `history` remain for app-level conversations.
@@ -307,6 +307,7 @@ Key milestones from the commit history:
 | Commit | Description |
 |--------|-------------|
 | `0.5.2` | Fix: row ⋮ menus lost their anchoring (transform-offset compensation) and were too low; menus now flip above the trigger and stay inside the clipping pane; mobile taps open menus again (store/panel version lockstep, target-based close guard, safe menu measuring) |
+| `0.6.1` | Fix: ground selected notes even from note-only notebooks; remove the three-notebook cap; warn when budget or retrieval limits omit selected content |
 | `0.6.0` | Notebooks chip: notebook rows expand/collapse independently; source and note selections are independent with All/None controls; notes default Off; active notebooks derive from selected children; v4 migration preserves sources/insights and resets auto-selected notes |
 | `0.5.1` | Mobile tap targets and inline row menus; source insights panel; mobile preset dropdown; store consolidation and review fixes |
 | `0.5.0` | Grounded notebook chat from Agent Zero with no per-turn notebook LLM calls; chat input Notebooks context selector; `ask` no longer creates sessions |

@@ -1,6 +1,6 @@
 # 🎙️ Open Notebook Plugin for Agent Zero
 
-> **Version: 0.6.1**
+> **Version: 0.7.0**
 
 > **Browse notebooks, manage sources, take notes, find content by name, and generate AI podcast episodes — all from the Agent Zero sidebar.**
 
@@ -114,7 +114,8 @@ A knowledge management plugin that bridges [Open Notebook](https://github.com/lf
 | **Tools** (7) | `tools/opennotebook_*.py` | Agent-facing tools with method routing |
 | **Reverse Proxy** | `api/proxy.py` | Bridges frontend ↔ Open Notebook backend |
 | **HTTP Client** | `client.py` | Lazy-singleton `httpx.AsyncClient` with pooling |
-| **Config** | `config.py`, `default_config.yaml` | Typed settings with env-var fallback |
+| **Config** | `config.py`, `default_config.yaml` | Typed settings with env-var fallback, plus custom URL validation and active-backend resolution |
+| **Settings UI** | `webui/config.html` | Plugin settings screen (API URL, custom URL list, active backend) |
 | **Shared Helpers** | `shared.py` | Date/status formatting, name resolution, error translation |
 | **Error Handler** | `errors.py` | HTTP/httpx exceptions → human-readable messages |
 | **WebUI Store** | `webui/open_notebook-store.js` | Alpine.js reactive store (1,711 lines) |
@@ -321,6 +322,7 @@ Key milestones from the commit history:
 | Commit | Description |
 |--------|-------------|
 | `0.5.2` | Fix: row ⋮ menus lost their anchoring (transform-offset compensation) and were too low; menus now flip above the trigger and stay inside the clipping pane; mobile taps open menus again (store/panel version lockstep, target-based close guard, safe menu measuring) |
+| `0.7.0` | Feature: custom URL options — named Open Notebook backends in plugin settings (up to 10, optional, add/remove rows, inline validation), active-backend selector, server-side URL validation/normalization, proxy and agent_init resolve the active URL, settings screen at `webui/config.html` |
 | `0.6.1` | Fix: ground selected notes even from note-only notebooks; remove the three-notebook cap; warn when budget or retrieval limits omit selected content |
 | `0.6.0` | Notebooks chip: notebook rows expand/collapse independently; source and note selections are independent with All/None controls; notes default Off; active notebooks derive from selected children; v4 migration preserves sources/insights and resets auto-selected notes |
 | `0.5.1` | Mobile tap targets and inline row menus; source insights panel; mobile preset dropdown; store consolidation and review fixes |
@@ -347,7 +349,7 @@ Key milestones from the commit history:
 ```
 open_notebook/
 ├── plugin.yaml              # Plugin manifest
-├── config.py                # Settings access (api_url, read_only, confirmations)
+├── config.py                # Settings access (api_url, read_only, confirmations, custom URLs)
 ├── default_config.yaml      # Default configuration values
 ├── client.py                # Shared httpx.AsyncClient singleton
 ├── shared.py                # Formatting, name resolution, error routing
@@ -378,6 +380,7 @@ open_notebook/
 │   ├── open_notebook-store.js      # Alpine.js store (1,674 lines)
 │   ├── canvas-panel.html           # Sidebar UI template (622 lines)
 │   ├── open_notebook.css           # Panel styles
+│   ├── config.html                 # Plugin settings screen (custom URL options)
 │   └── thumbnail.jpg              # Plugin thumbnail
 │
 └── extensions/

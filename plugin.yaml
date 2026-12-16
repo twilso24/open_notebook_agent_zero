@@ -22,3 +22,11 @@ settings:
     type: boolean
     default: true
     description: "When true, ask for confirmation before destructive operations"
+  custom_urls:
+    type: array
+    default: []
+    description: "Named Open Notebook backend URLs (name + http(s) URL), up to 10"
+  custom_urls_active:
+    type: string
+    default: ""
+    description: "Name of the custom URL to use as the active backend; empty uses api_url"

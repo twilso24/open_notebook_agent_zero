@@ -160,8 +160,22 @@ Settings are managed via the Plugins UI or `default_config.yaml`:
 | `api_url` | `http://host.docker.internal:5055` | Open Notebook backend URL (Docker Desktop) |
 | `read_only` | `false` | Prevents all write/delete operations |
 | `confirmations` | `true` | Requires confirmation before destructive operations |
+| `custom_urls` | `[]` | Optional list of named backend URLs (`name` + `url`), up to 10 |
+| `custom_urls_active` | `""` | Name of the custom URL to use as the active backend; empty uses `api_url` |
 
 Environment variable `OPEN_NOTEBOOK_API_URL` overrides `api_url` if set.
+
+### Custom URL options
+
+Open **Settings → Plugins → Open Notebook** to manage multiple named Open Notebook
+backends. Each entry has a name and an `http://` or `https://` base URL (no query
+string, fragment, or embedded credentials). Up to 10 entries are allowed; the list
+is optional and defaults to empty.
+
+Pick one entry as the **active backend** to switch the plugin to it. Leaving the
+active backend on *Default API URL* (or removing the selected entry) falls back to
+`api_url`, then `OPEN_NOTEBOOK_API_URL`, then the built-in default. Existing
+installs need no migration: a missing `custom_urls` value reads as an empty list.
 
 > **Non-Docker setups:** Set `api_url` to `http://localhost:5055` if Agent Zero and Open Notebook run on the same host.
 

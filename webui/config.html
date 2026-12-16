@@ -1,0 +1,258 @@
+<html>
+<head>
+  <title>Open Notebook</title>
+</head>
+
+<body>
+  <div x-data="{
+    maxUrls: 10,
+    maxNameLength: 64,
+    maxUrlLength: 2048,
+    saveError: '',
+
+    init() {
+      if (!Array.isArray(config.custom_urls)) config.custom_urls = [];
+      if (typeof config.custom_urls_active !== 'string') config.custom_urls_active = '';
+      config.custom_urls = config.custom_urls
+        .filter((row) => row && typeof row === 'object')
+        .map((row) => ({
+          name: typeof row.name === 'string' ? row.name : '',
+          url: typeof row.url === 'string' ? row.url : '',
+        }));
+      this.pruneActive();
+      this.installSaveGuard();
+    },
+
+    installSaveGuard() {
+      const ctx = this.findContext();
+      if (!ctx || ctx.__openNotebookSaveGuard) return;
+      ctx.__openNotebookSaveGuard = true;
+      const originalSave = ctx.save.bind(ctx);
+      ctx.save = async () => {
+        this.normalizeRows();
+        const firstError = this.firstError();
+        if (firstError) {
+          this.saveError = firstError;
+          ctx.error = firstError;
+          return;
+        }
+        this.saveError = '';
+        ctx.error = null;
+        this.pruneActive();
+        return originalSave();
+      };
+      const originalReset = ctx.resetToDefault.bind(ctx);
+      ctx.resetToDefault = async () => {
+        await originalReset();
+        this.saveError = '';
+        this.init();
+      };
+    },
+
+    findContext() {
+      // The settings modal exposes its settings context as `context` in the parent scope.
+      try {
+        return context;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    clearErrors() {
+      this.saveError = '';
+      try { context.error = null; } catch (e) { /* no context */ }
+    },
+
+    normalizeRows() {
+      config.custom_urls.forEach((row) => {
+        row.name = String(row.name ?? '').trim();
+        row.url = String(row.url ?? '').trim();
+      });
+    },
+
+    pruneActive() {
+      const active = String(config.custom_urls_active ?? '').trim();
+      if (!active) {
+        config.custom_urls_active = '';
+        return;
+      }
+      const key = active.toLowerCase();
+      const match = config.custom_urls.find(
+        (row) => String(row.name ?? '').trim().toLowerCase() === key
+      );
+      config.custom_urls_active = match ? String(match.name).trim() : '';
+    },
+
+    addRow() {
+      if (config.custom_urls.length >= this.maxUrls) return;
+      config.custom_urls.push({ name: '', url: '' });
+    },
+
+    removeRow(index) {
+      const removed = config.custom_urls[index];
+      config.custom_urls.splice(index, 1);
+      if (
+        removed &&
+        String(config.custom_urls_active ?? '').trim().toLowerCase() ===
+          String(removed.name ?? '').trim().toLowerCase()
+      ) {
+        config.custom_urls_active = '';
+      }
+    },
+
+    rowError(row, index) {
+      const name = String(row?.name ?? '').trim();
+      const url = String(row?.url ?? '').trim();
+      if (!name && !url) return 'Enter a name and a URL, or remove this row.';
+      if (!name) return 'Name is required.';
+      if (name.length > this.maxNameLength) return `Name cannot exceed ${this.maxNameLength} characters.`;
+      const key = name.toLowerCase();
+      const duplicate = config.custom_urls.some(
+        (other, i) => i !== index && String(other?.name ?? '').trim().toLowerCase() === key
+      );
+      if (duplicate) return 'Another entry already uses this name.';
+      if (!url) return 'URL is required.';
+      if (url.length > this.maxUrlLength) return `URL cannot exceed ${this.maxUrlLength} characters.`;
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch (e) {
+        return 'Enter a full URL, for example http://host.docker.internal:5055';
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return 'URL must start with http:// or https://.';
+      }
+      if (parsed.username || parsed.password) return 'URL cannot contain credentials.';
+      if (parsed.search || parsed.hash) return 'URL cannot contain a query string or fragment.';
+      if (!parsed.hostname) return 'URL must include a host.';
+      return '';
+    },
+
+    firstError() {
+      for (let i = 0; i < config.custom_urls.length; i++) {
+        const error = this.rowError(config.custom_urls[i], i);
+        if (error) return `Custom URL #${i + 1}: ${error}`;
+      }
+      return '';
+    },
+
+    get addDisabled() {
+      return config.custom_urls.length >= this.maxUrls;
+    },
+  }">
+    <template x-if="config">
+      <div>
+        <div class="section-title">Open Notebook connection</div>
+        <div class="section-description">
+          Connect Agent Zero to your Open Notebook backend.
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">API URL</div>
+            <div class="field-description">
+              The default Open Notebook backend URL. Used when no custom URL is selected as the active backend.
+            </div>
+          </div>
+          <div class="field-control">
+            <input type="text" aria-label="API URL" placeholder="http://host.docker.internal:5055"
+                   x-model="config.api_url"
+                   x-init="if (config.api_url == null) config.api_url = ''" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Read only</div>
+            <div class="field-description">Prevents all write and delete operations.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.read_only"
+                     x-init="if (config.read_only === undefined || config.read_only === null) config.read_only = false" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Confirmations</div>
+            <div class="field-description">Ask for confirmation before destructive operations.</div>
+          </div>
+          <div class="field-control">
+            <label class="toggle">
+              <input type="checkbox" x-model="config.confirmations"
+                     x-init="if (config.confirmations === undefined || config.confirmations === null) config.confirmations = true" />
+              <span class="toggler"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="section-title">Custom URL options</div>
+        <div class="section-description">
+          Save additional named Open Notebook backends and pick one as the active backend.
+          Optional: with no custom URLs the plugin uses the API URL above. Up to 10 entries.
+        </div>
+
+        <template x-for="(row, index) in config.custom_urls" :key="index">
+          <div class="field">
+            <div class="field-label">
+              <div class="field-title" x-text="`Custom URL #${index + 1}`"></div>
+              <div class="field-description" style="color: var(--color-error, #e5484d);"
+                   x-show="rowError(row, index)"
+                   x-text="rowError(row, index)"></div>
+            </div>
+            <div class="field-control">
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <input type="text" aria-label="Custom URL name" placeholder="Name (e.g. Work)"
+                       x-model="row.name" @input="clearErrors()" />
+                <input type="text" aria-label="Custom URL address" placeholder="https://on.example.com"
+                       x-model="row.url" @input="clearErrors()" />
+                <button type="button" class="btn btn-cancel" title="Remove this custom URL"
+                        @click="removeRow(index)">Remove</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Add custom URL</div>
+            <div class="field-description" x-show="addDisabled">
+              Maximum of 10 custom URLs reached. Remove one to add another.
+            </div>
+          </div>
+          <div class="field-control">
+            <button type="button" class="btn btn-ok" @click="addRow()" :disabled="addDisabled">
+              Add URL
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <div class="field-title">Active backend</div>
+            <div class="field-description">
+              Which backend the plugin talks to. Choose Default API URL to use the API URL above.
+            </div>
+          </div>
+          <div class="field-control">
+            <select x-model="config.custom_urls_active" :disabled="config.custom_urls.length === 0"
+                    @change="clearErrors()">
+              <option value="">Default API URL</option>
+              <template x-for="row in config.custom_urls" :key="row.name">
+                <option :value="row.name" x-text="row.name 
+                  ? `${row.name} — ${row.url}`
+                  : 'Custom URL'"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <div class="plugin-settings-error" x-show="saveError" x-text="saveError"></div>
+      </div>
+    </template>
+  </div>
+</body>
+</html>

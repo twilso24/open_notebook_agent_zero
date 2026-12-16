@@ -24,6 +24,15 @@ def _check_url(url: str, timeout: int = 5) -> bool:
         return False
 
 
+def _plugin_api_url(agent):
+    """Resolve the backend URL through the plugin config (custom URLs included)."""
+    try:
+        from usr.plugins.open_notebook import config as plugin_config
+        return plugin_config.get_effective_api_url(agent)
+    except Exception:
+        return None
+
+
 def agent_init(default=None, agent=None, **kwargs):
     """Called when an agent initializes. Checks backend connectivity and dependencies.
 
@@ -32,7 +41,9 @@ def agent_init(default=None, agent=None, **kwargs):
     import os
 
     # 1. Check backend connectivity
-    api_url = os.environ.get("OPEN_NOTEBOOK_API_URL", DEFAULT_API_URL)
+    api_url = _plugin_api_url(agent) or os.environ.get(
+        "OPEN_NOTEBOOK_API_URL", DEFAULT_API_URL
+    )
 
     if _check_url(api_url):
         backend_ok = True

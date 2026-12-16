@@ -1,3 +1,5 @@
 api_url: "http://host.docker.internal:5055"
 read_only: false
 confirmations: true
+custom_urls: []
+custom_urls_active: ""

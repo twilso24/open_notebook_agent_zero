@@ -20,11 +20,16 @@ from helpers.api import ApiHandler, Request, Response
 
 
 def _resolve_api_url() -> str:
-    """Resolve Open Notebook API URL from plugin config, then env, then default.
+    """Resolve the backend URL: active custom URL, then api_url, env, default.
 
-    Checks plugin config first (set via WebUI settings), then falls back to
-    the OPEN_NOTEBOOK_API_URL environment variable, then the default.
+    Uses the plugin config helpers so custom URL validation and selection
+    match what the tools use.
     """
+    try:
+        from usr.plugins.open_notebook import config as plugin_config
+        return plugin_config.get_effective_api_url(None)
+    except Exception:
+        pass
     try:
         from helpers import plugins
         cfg = plugins.get_plugin_config("open_notebook") or {}
